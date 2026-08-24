@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GreenLoopAI - Control Center</title>
+
+  <!-- TensorFlow.js and MobileNet Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js"></script>
+
+  <!-- Leaflet CSS & JS for OpenStreetMap -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- External Stylesheet -->
+  <link rel="stylesheet" href="styles2.css">
+</head>
+<body>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast">Notification</div>
+
+  <!-- AUTHENTICATION SCREEN -->
+  <div id="authScreen" class="auth-container" style="display: flex;">
+    <div class="auth-card">
+      <div class="logo">GreenLoop<span>AI</span></div>
+      <p class="subtitle">AI-powered smart waste verification & EPR platform</p>
+
+      <div class="auth-tabs">
+        <button id="tabSignIn" class="active" onclick="toggleAuthTab('login')">Sign In</button>
+        <button id="tabSignUp" onclick="toggleAuthTab('signup')">Create Account</button>
+      </div>
+
+      <button class="btn-google" onclick="openGoogleModal()">
+        <svg width="18" height="18" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+        </svg>
+        Continue with Google
+      </button>
+
+      <div class="divider">
+        <span>OR EMAIL</span>
+      </div>
+
+      <!-- Security Feedback Box -->
+      <div id="authSecError" class="security-error"></div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm" class="auth-form" onsubmit="handleAuthSubmit(event, 'login')">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="loginEmail" required autocomplete="username" placeholder="admin@greenloop.ai">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••">
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="auth-btn">Log In</button>
+      </form>
+
+      <!-- Create Account Form -->
+      <form id="signupForm" class="auth-form" style="display: none;" onsubmit="handleAuthSubmit(event, 'signup')">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="signupName" required autocomplete="name" maxlength="50" placeholder="Alex Mercer">
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="signupEmail" required autocomplete="email" placeholder="alex@greenloop.ai">
+        </div>
+        <div class="form-group">
+          <label>Create Password</label>
+          <input type="password" id="signupPassword" required autocomplete="new-password" placeholder="••••••••">
+        </div>
+        <button type="submit" class="auth-btn">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Multi-Step Google In-App Auth Modal -->
+  <div id="googleModalOverlay" class="google-modal-overlay">
+    <div class="google-modal">
+      <svg width="40" height="40" viewBox="0 0 24 24" style="margin-bottom:8px;">
+        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+      </svg>
+      <h3 style="margin:0 0 4px; font-size:18px; font-weight:500;">Sign in with Google</h3>
+      <p style="margin:0 0 16px; font-size:12px; color:#5f6368;">to continue to GreenLoopAI</p>
+
+      <div id="googleStepEmail">
+        <form onsubmit="handleGoogleEmailNext(event)">
+          <input type="email" id="googleInputEmail" placeholder="Email or phone" required />
+          <button type="submit" class="btn-primary">Next</button>
+        </form>
+      </div>
+
+      <div id="googleStepPassword" style="display: none;">
+        <div id="googleDisplaySelectedEmail" style="font-size:13px; color:#3c4043; font-weight:500; margin-bottom:8px;"></div>
+        <form onsubmit="handleGooglePasswordSubmit(event)">
+          <input type="password" id="googleInputPassword" placeholder="Enter your password" required />
+          <div>
+            <a class="forgot-link" onclick="handleForgotPassword()">Forgot password?</a>
+          </div>
+          <button type="submit" class="btn-primary">Sign In</button>
+        </form>
+      </div>
+
+      <button style="background:transparent; border:none; color:#5f6368; margin-top:12px; cursor:pointer;" onclick="closeGoogleModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION -->
+  <div id="appScreen" class="app" style="display: none;">
+    <aside class="side" id="sidebar">
+      <div>
+        <div class="side-header">
+          <div class="logo">GreenLoop<span>AI</span></div>
+          <button class="sidebar-toggle-btn" onclick="toggleSidebar()" id="sidebarToggleBtn" title="Hide/Expand Sidebar">◀</button>
+        </div>
+        <div class="nav">
+          <button class="active" onclick="show('dashboard', this)" title="Dashboard">
+            <span class="nav-icon">⟁</span>
+            <span class="nav-text">Dashboard</span>
+          </button>
+          <button onclick="show('scan', this)" title="Scan & Classify">
+            <span class="nav-icon">⌁</span>
+            <span class="nav-text">Scan & Classify</span>
+          </button>
+          <button onclick="show('recovery', this)" title="Recovery Match">
+            <span class="nav-icon">♻</span>
+            <span class="nav-text">Recovery Match</span>
+          </button>
+          <button onclick="show('pickup', this)" title="Pickup Priority">
+            <span class="nav-icon">⊹</span>
+            <span class="nav-text">Pickup Priority</span>
+          </button>
+          <button onclick="show('claims', this)" title="EPR Claims">
+            <span class="nav-icon">✓</span>
+            <span class="nav-text">EPR Claims</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="user-profile-box" title="User Profile">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div class="user-info">
+            <div class="user-name" id="userNameDisplay">User Name</div>
+            <div class="user-role">Logged In</div>
+          </div>
+        </div>
+        <button class="btn-logout" onclick="handleLogout()" title="Sign Out">
+          <span class="nav-icon">🚪</span>
+          <span class="nav-text">Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="dashboard">
+        <div class="top">
+          <div class="title">
+            <h1>GreenLoopAI Control Center</h1>
+            <p>AI-powered smart waste verification & EPR platform</p>
+          </div>
+          <div class="live-pill">• LIVE PROTOTYPE</div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="value green">94%</div>
+            <p>Source segregation accuracy</p>
+          </div>
+          <div class="stat-card">
+            <div class="value cyan">72%</div>
+            <p>Landfill diversion target</p>
+          </div>
+          <div class="stat-card">
+            <div class="value green" id="dashCoins">+25</div>
+            <p>GreenCoins issued today</p>
+          </div>
+          <div class="stat-card">
+            <div class="value">18</div>
+            <p>Priority pickups</p>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="module">
+            <h2>Core AI Actions</h2>
+            <p>Try the main hackathon-demo workflows.</p>
+
+            <div class="action-cards-container">
+              <div class="action-card" onclick="navigateToTab('scan')">
+                <div class="action-card-title green">📷 Scan & Classify</div>
+                <p>AI-based image vision classification</p>
+              </div>
+
+              <div class="action-card" onclick="navigateToTab('recovery')">
+                <div class="action-card-title green">♻ Recovery Match</div>
+                <p>Match waste to the best recovery pathway</p>
+              </div>
+
+              <div class="action-card" onclick="navigateToTab('pickup')">
+                <div class="action-card-title green">🚚 Pickup Priority</div>
+                <p>Prioritize collection using urgency and route value</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="module">
+            <h2>Verification Score</h2>
+            <p>Vision confidence + barcode cross-audit + EXIF/depth validation.</p>
+            
+            <div class="value cyan" style="font-size:32px; font-weight:800; margin: 12px 0 4px;">0.94</div>
+            
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" style="width: 94%;"></div>
+            </div>
+
+            <div style="margin-top: 10px;">
+              <span class="badge">VERIFIED</span>
+            </div>
+
+            <p style="margin-top: 16px; font-size: 11px; color: var(--muted); line-height:1.5;">
+              Anti-spoof: EXIF/depth check passed<br>
+              Duplicate claim: Not detected
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="scan" style="display:none">
+        <div class="top">
+          <div class="title">
+            <h1>Scan & Classify</h1>
+            <p>Computer Vision Classification</p>
+          </div>
+        </div>
+        <div class="module">
+          <div class="scan">
+            <div>
+              <h2>Camera / Gallery Input</h2>
+              <p>Upload a photo or capture an image using your camera to run deep learning object recognition.</p>
+            </div>
+            
+            <div class="btn-group">
+              <label for="galleryInput">📁 Select from Gallery</label>
+              <input type="file" id="galleryInput" accept="image/*" style="display:none" onchange="handleFileSelect(event)">
+              
+              <label for="cameraInput">📷 Take Photo</label>
+              <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none" onchange="handleFileSelect(event)">
+            </div>
+
+            <div class="preview-container" id="previewContainer">
+              <p id="placeholderText" style="color:var(--muted);font-size:12px;">No image loaded</p>
+              <img id="imagePreview" style="display:none;" crossorigin="anonymous" />
+            </div>
+
+            <div>
+              <button class="scan-btn" onclick="runScan()" id="scanBtn">Run AI Scan & Classify</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="recovery" style="display:none">
+        <div class="top">
+          <div class="title">
+            <h1>Recovery Match</h1>
+            <p>AI-driven recycling pathway & step-by-step processing workflow</p>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+          <div class="module">
+            <h2>Scanned Item Profile</h2>
+            <div class="preview-container" style="max-width:100%; height:200px; margin-bottom:15px;">
+              <img id="recoveryImagePreview" src="" alt="Scanned Document" style="display:none;" />
+              <p id="recoveryImagePlaceholder" style="color:var(--muted); font-size:12px;">No image scanned yet</p>
+            </div>
+            
+            <table class="table">
+              <tr><td>Detected AI Label</td><td id="recLabel"><b>-</b></td></tr>
+              <tr><td>Mapped Waste Category</td><td id="recCategory"><b class="green">-</b></td></tr>
+              <tr><td>Recommended Facility</td><td id="recFacility"><b>-</b></td></tr>
+              <tr><td>Match Confidence</td><td id="recConfidence"><b class="green">-</b></td></tr>
+              <tr><td>Reward Earned</td><td><span class="badge" id="recReward">+0 GreenCoins</span></td></tr>
+            </table>
+          </div>
+
+          <div class="module">
+            <h2>Step-by-Step Recovery Solution</h2>
+            <p>Recommended industrial processing path for Extended Producer Responsibility (EPR) credits:</p>
+            
+            <div id="recoverySteps" style="display:flex; flex-direction:column; gap:12px; margin-top:15px;">
+              <p style="color:var(--muted); font-size:12px;">Scan an item to view the step-by-step recovery process.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="pickup" style="display:none">
+        <div class="top">
+          <div class="title">
+            <h1>Pickup Priority</h1>
+            <p>AI-assisted collection queue & live route map</p>
+          </div>
+        </div>
+        <div class="module">
+          <table class="table">
+            <tr><th>Zone</th><th>Waste</th><th>Priority</th><th>Reason</th></tr>
+            <tr><td>Dharampeth</td><td>Plastic 82 kg</td><td class="green">HIGH</td><td>High recovery value</td></tr>
+            <tr><td>Sitabuldi</td><td>Mixed 61 kg</td><td style="color:#ffd166">MEDIUM</td><td>Segregation required</td></tr>
+            <tr><td>Mankapur</td><td>E-waste 35 kg</td><td class="green">HIGH</td><td>Safe handling needed</td></tr>
+          </table>
+
+          <div class="map-container-wrapper" id="mapWrapper">
+            <div style="margin-bottom:8px;">
+              <h2 style="margin:0;">Optimized Collection Route Map (Nagpur)</h2>
+              <p style="margin:2px 0 0; font-size:11px; color:var(--muted);">Real-time vehicle navigation connecting high-priority collection hubs starting from Nagpur Depot.</p>
+            </div>
+            
+            <div id="map">
+              <button class="map-overlay-btn" id="fullMapBtn" onclick="toggleFullMap()">
+                <span class="btn-icon">⛶</span>
+                <span class="btn-label" id="fullMapBtnText">View<br>Full<br>Map</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="claims" style="display:none">
+        <div class="top">
+          <div class="title">
+            <h1>EPR Claims Verification</h1>
+            <p>Audit-ready digital certificate & scan proof verification</p>
+          </div>
+        </div>
+        
+        <div style="display:grid; grid-template-columns: 1fr 1.4fr; gap:16px;">
+          <div class="module">
+            <h2>Captured Scan Evidence</h2>
+            <p>Visual proof submitted for compliance audit</p>
+            <div class="preview-container" style="max-width:100%; height:220px; margin-top:14px;">
+              <p id="claimImagePlaceholder" style="color:var(--muted); font-size:12px;">No scanned image available. Run an AI scan first.</p>
+              <img id="claimImagePreview" style="display:none;" alt="EPR Scan Evidence" />
+            </div>
+            <div style="margin-top:12px; font-size:11px; color:var(--muted);">
+              • Photo Hash: <span id="claimHash" style="color:#fff;">0x8f...39a</span><br>
+              • Timestamp: <span id="claimTime" style="color:#fff;">-</span>
+            </div>
+          </div>
+
+          <div class="module">
+            <h2>FMCG Packaging Claim <span id="claimIdDisplay">#EPR-2026-0142</span></h2>
+            <p>Status: <span class="badge" id="claimBadge">AWAITING SCAN</span></p>
+
+            <table class="table" style="margin-top:14px;">
+              <tr><td>Detected Material</td><td id="claimMaterial"><b>-</b></td></tr>
+              <tr><td>AI Vision Confidence</td><td id="claimConfidence"><b>-</b></td></tr>
+              <tr><td>Verified Estimated Weight</td><td id="claimWeight"><b>-</b></td></tr>
+              <tr><td>Barcode / SKU Audit</td><td id="claimBarcode" class="green">Matched</td></tr>
+              <tr><td>Anti-Spoof EXIF Check</td><td id="claimSpoof" class="green">Passed</td></tr>
+              <tr><td>Regulatory Certificate</td><td id="claimCertStatus">Ready for CPCB-style audit workflow</td></tr>
+            </table>
+
+            <div style="margin-top: 16px;">
+              <button class="auth-btn" style="width: auto; padding: 10px 18px; font-size: 13px;" onclick="window.print()">📄 Export Verified Certificate</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- External JavaScript Script -->
+  <script src="script2.js"></script>
+</body>
+</html>
